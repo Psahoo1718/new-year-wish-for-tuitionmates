@@ -30,7 +30,7 @@
       --soft: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* Fixed universal box-sizing reset selector */
+    /* Universal box-sizing reset selector */
     * {
       box-sizing: border-box;
       margin: 0;
@@ -668,6 +668,111 @@
       white-space: nowrap;
     }
     .pause-skip-btn:active { transform: scale(0.94); }
+
+    /* Real Audio Player inside Arya's music scene */
+    .audio-player-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+    .audio-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--cocoa-dark);
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2.5px;
+      height: 14px;
+      flex: 0 0 auto;
+    }
+    .eq-bars span {
+      width: 3px;
+      border-radius: 2px;
+      background: #c9687c;
+      height: 5px;
+      animation: eqBounce 0.72s ease-in-out infinite alternate;
+    }
+    .eq-bars span:nth-child(2) { animation-delay: 0.14s; background: #dfa840; }
+    .eq-bars span:nth-child(3) { animation-delay: 0.28s; background: #6ea181; }
+    .eq-bars span:nth-child(4) { animation-delay: 0.42s; background: #b392d6; }
+    .eq-bars.paused span { animation-play-state: paused; height: 4px; }
+    @keyframes eqBounce {
+      from { height: 4px; }
+      to { height: 14px; }
+    }
+    .audio-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+    .audio-progress-track {
+      flex: 1 1 auto;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(138, 92, 58, 0.18);
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .audio-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #e69aa8, #dfa840);
+      transition: width 0.15s linear;
+    }
+    .audio-time-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--cocoa-soft);
+      min-width: 72px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .audio-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+    }
+    .audio-mini-btn {
+      flex: 1 1 auto;
+      border: 1.5px solid rgba(138, 92, 58, 0.25);
+      background: rgba(255, 252, 245, 0.96);
+      color: var(--cocoa-dark);
+      font-family: 'Quicksand', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 8px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.16s var(--spring);
+    }
+    .audio-mini-btn:active { transform: scale(0.95); }
+    .audio-mini-btn.accent {
+      background: linear-gradient(180deg, #f6d37f 0%, #dfa840 100%);
+      border-color: #ab7821;
+      color: #472e20;
+    }
+    .audio-note-small {
+      text-align: center;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #8b6447;
+      line-height: 1.32;
+    }
 
     /* =====================================================================
        MAIN MERGING SCENE (8 DIRECTIONS + SEQUENTIAL ENTRANCE + FIREWORKS)
@@ -1394,6 +1499,17 @@
     </div>
   </div>
 
+  <!--
+    ARYA'S SONG (GitHub Pages Ready)
+    Upload your audio file named `song.mp3` (exact lowercase) into the SAME
+    GitHub folder as `index.html`. Fallbacks cover `.ogg` and the original name.
+  -->
+  <audio id="arya-song" preload="auto" playsinline>
+    <source src="./song.mp3" type="audio/mpeg" />
+    <source src="./song.ogg" type="audio/ogg" />
+    <source src="./WhatsApp%20Ptt%202026-12-25%20at%203.39.32%20PM.ogg" type="audio/ogg" />
+  </audio>
+
   <script>
     /* ========================================================================
        CHARACTER DEFINITIONS (Storybook Vector Puppets + Canvas Drawing)
@@ -1619,10 +1735,12 @@
     }
 
     /* ========================================================================
-       COZY WEB AUDIO API SYNTHESIZER
+       COZY WEB AUDIO API SYNTHESIZER + ARYA'S CUSTOM <audio> CONTROLLER
        ======================================================================== */
     const Sound = {
-      ctx: null, muted: false,
+      ctx: null,
+      muted: false,
+      synthSongGain: null,
       init() {
         try {
           if (!this.ctx) {
@@ -1636,19 +1754,143 @@
         this.muted = !this.muted;
         document.getElementById("snd-on").style.display = this.muted ? "none" : "block";
         document.getElementById("snd-off").style.display = this.muted ? "block" : "none";
+        // Keep Arya's custom audio element synced with the mute button live
+        const aryaAudio = document.getElementById("arya-song");
+        if (aryaAudio) aryaAudio.muted = this.muted;
+        // Also mute/unmute any running fallback synth song immediately
+        if (this.synthSongGain && this.ctx) {
+          try {
+            this.synthSongGain.gain.setValueAtTime(this.muted ? 0 : 1, this.ctx.currentTime);
+          } catch (_) {}
+        }
+        const muteHint = document.getElementById("arya-mute-hint");
+        if (muteHint) muteHint.style.display = this.muted ? "block" : "none";
       },
-      tone(freq, dur = 0.14, type = "sine", vol = 0.08, delay = 0, slideTo = null) {
-        if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime + delay;
-        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-        o.type = type;
-        o.frequency.setValueAtTime(freq, t);
-        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(vol, t + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        o.connect(g); g.connect(this.ctx.destination);
-        o.start(t); o.stop(t + dur + 0.02);
+      // Cuts off any running fallback Jingle Bells synth melody cleanly
+      stopSynthSong() {
+        if (this.synthSongGain) {
+          try {
+            this.synthSongGain.disconnect();
+          } catch (_) {}
+          this.synthSongGain = null;
+        }
+      },
+      // Safely stops and resets Arya's audio element without breaking initial preloading
+      stopAryaSong() {
+        this.stopSynthSong();
+        try {
+          const el = document.getElementById("arya-song");
+          if (!el) return;
+          el.onended = null;
+          el.onerror = null;
+          el.onplaying = null;
+          el.onpause = null;
+          el.ontimeupdate = null;
+          el.onloadedmetadata = null;
+          el.querySelectorAll("source").forEach((s) => { s.onerror = null; });
+          if (!el.paused) el.pause();
+          if (el.readyState > 0 && el.currentTime !== 0) {
+            try { el.currentTime = 0; } catch (_) {}
+          }
+        } catch (_) {}
+      },
+      /**
+       * Plays Arya's hosted audio file straight out of the speakers via <audio id="arya-song">.
+       * Returns a cancel function so leaving the scene suppresses any stale callbacks.
+       */
+      playAryaSong({ onPlaying, onPaused, onProgress, onEnded, onFail } = {}) {
+        const el = document.getElementById("arya-song");
+        let failed = false;
+        let stopped = false;
+
+        const clearHandlers = () => {
+          if (!el) return;
+          el.onended = null;
+          el.onerror = null;
+          el.onplaying = null;
+          el.onpause = null;
+          el.ontimeupdate = null;
+          el.onloadedmetadata = null;
+          el.querySelectorAll("source").forEach((s) => { s.onerror = null; });
+        };
+
+        const triggerFail = (err) => {
+          if (failed || stopped) return;
+          if (err && err.name === "AbortError") return;
+          failed = true;
+          clearHandlers();
+          console.warn("Arya audio playback failed:", err);
+          if (onFail) onFail(err);
+        };
+
+        if (!el) {
+          triggerFail("Missing <audio id='arya-song'> element");
+          return () => { stopped = true; };
+        }
+
+        try {
+          this.stopAryaSong();
+          el.muted = this.muted;
+          el.volume = 1;
+
+          el.onplaying = () => {
+            if (!stopped && onPlaying) onPlaying(el);
+          };
+          el.onpause = () => {
+            if (!stopped && !el.ended && onPaused) onPaused(el);
+          };
+          el.onloadedmetadata = () => {
+            if (!stopped && onProgress) onProgress(el.currentTime, el.duration);
+          };
+          el.ontimeupdate = () => {
+            if (!stopped && onProgress) onProgress(el.currentTime, el.duration);
+          };
+          el.onended = () => {
+            if (stopped) return;
+            clearHandlers();
+            if (onEnded) onEnded();
+          };
+          el.onerror = () => triggerFail("Audio element error");
+
+          // Attach source error listener BEFORE load() so rapid 404s are never missed
+          const sources = el.querySelectorAll("source");
+          if (sources.length > 0) {
+            sources[sources.length - 1].onerror = () => triggerFail("All audio sources failed to load");
+          }
+
+          // Re-run source selection only if a previous load failed or found no source
+          if (el.error || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+            try { el.load(); } catch (_) {}
+          }
+
+          const playPromise = el.play();
+          if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(triggerFail);
+          }
+        } catch (err) {
+          triggerFail(err);
+        }
+
+        return () => {
+          stopped = true;
+          this.stopAryaSong();
+        };
+      },
+      tone(freq, dur = 0.14, type = "sine", vol = 0.08, delay = 0, slideTo = null, dest = null) {
+        if ((!dest && this.muted) || !this.ctx) return;
+        try {
+          const t = this.ctx.currentTime + delay;
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(freq, t);
+          if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(vol, t + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g);
+          g.connect(dest || this.ctx.destination);
+          o.start(t); o.stop(t + dur + 0.02);
+        } catch (_) {}
       },
       knock() {
         [0, 0.28, 0.56].forEach((off, i) => {
@@ -1673,31 +1915,36 @@
       },
       sizzle() {
         if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        const size = Math.floor(this.ctx.sampleRate * 0.45);
-        const buf = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < size; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / size);
-        const src = this.ctx.createBufferSource(); src.buffer = buf;
-        const filt = this.ctx.createBiquadFilter(); filt.type = "highpass"; filt.frequency.value = 1800;
-        const g = this.ctx.createGain(); g.gain.value = 0.09;
-        src.connect(filt); filt.connect(g); g.connect(this.ctx.destination); src.start(t);
+        try {
+          const t = this.ctx.currentTime;
+          const size = Math.floor(this.ctx.sampleRate * 0.45);
+          const buf = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < size; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / size);
+          const src = this.ctx.createBufferSource(); src.buffer = buf;
+          const filt = this.ctx.createBiquadFilter(); filt.type = "highpass"; filt.frequency.value = 1800;
+          const g = this.ctx.createGain(); g.gain.value = 0.09;
+          src.connect(filt); filt.connect(g); g.connect(this.ctx.destination); src.start(t);
+        } catch (_) {}
       },
       cricketTap() { this.tone(360 + Math.random() * 140, 0.07, "triangle", 0.08, 0, 180); },
       fizz() { this.sizzle(); this.tone(580, 0.22, "sine", 0.06, 0.09, 860); },
       shutter() {
         if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        const size = Math.floor(this.ctx.sampleRate * 0.09);
-        const buf = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < size; i++) d[i] = Math.random() * 2 - 1;
-        const src = this.ctx.createBufferSource(); src.buffer = buf;
-        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-        src.connect(g); g.connect(this.ctx.destination); src.start(t);
+        try {
+          const t = this.ctx.currentTime;
+          const size = Math.floor(this.ctx.sampleRate * 0.09);
+          const buf = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < size; i++) d[i] = Math.random() * 2 - 1;
+          const src = this.ctx.createBufferSource(); src.buffer = buf;
+          const g = this.ctx.createGain(); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+          src.connect(g); g.connect(this.ctx.destination); src.start(t);
+        } catch (_) {}
       },
-      /* Cheerful Jingle Bells (Santa song!) returns duration in ms */
+      /* Fallback Jingle Bells synth melody routed through a dedicated gain node; returns total duration in ms */
       santaSong() {
+        this.stopSynthSong();
         const E = 659, G = 784, C = 523, D = 587, F = 698;
         const mel = [
           [E,0.22],[E,0.22],[E,0.44],
@@ -1707,10 +1954,20 @@
           [F,0.22],[E,0.22],[E,0.22],[E,0.12],[E,0.12],
           [E,0.22],[D,0.22],[D,0.22],[E,0.22],[D,0.42],[G,0.46]
         ];
+        let dest = null;
+        if (this.ctx) {
+          try {
+            const bus = this.ctx.createGain();
+            bus.gain.setValueAtTime(this.muted ? 0 : 1, this.ctx.currentTime);
+            bus.connect(this.ctx.destination);
+            this.synthSongGain = bus;
+            dest = bus;
+          } catch (_) {}
+        }
         let cursor = 0;
         mel.forEach(([freq, dur]) => {
-          this.tone(freq, dur * 0.9, "triangle", 0.085, cursor);
-          this.tone(freq * 2, dur * 0.45, "sine", 0.025, cursor);
+          this.tone(freq, dur * 0.9, "triangle", 0.085, cursor, null, dest);
+          this.tone(freq * 2, dur * 0.45, "sine", 0.025, cursor, null, dest);
           cursor += dur;
         });
         return Math.ceil(cursor * 1000) + 300;
@@ -1725,6 +1982,7 @@
     const activeIntervals = [];
     let mergingActive = false;
     let mergingFireworksActive = false;
+    let mergingRafId = null;
 
     function after(ms, fn) {
       const myRun = runId;
@@ -1744,6 +2002,11 @@
       while (activeIntervals.length) clearInterval(activeIntervals.pop());
       mergingActive = false;
       mergingFireworksActive = false;
+      if (mergingRafId !== null) {
+        cancelAnimationFrame(mergingRafId);
+        mergingRafId = null;
+      }
+      if (typeof Sound !== "undefined") Sound.stopAryaSong();
     }
 
     /**
@@ -1758,7 +2021,7 @@
     }
 
     /* Ambient floating bokeh orbs inside the room */
-    (function seedBokeh() {
+    function seedBokeh() {
       const layer = document.getElementById("bokeh-layer");
       if (!layer) return;
       for (let i = 0; i < 18; i++) {
@@ -1775,10 +2038,10 @@
         orb.style.setProperty("--bop", (0.2 + Math.random() * 0.35).toFixed(2));
         layer.appendChild(orb);
       }
-    })();
+    }
 
     /* Soft paper grain overlay texture */
-    (function drawPaperGrain() {
+    function drawPaperGrain() {
       try {
         const c = document.getElementById("paper-grain");
         if (!c) return;
@@ -1795,7 +2058,7 @@
         }
         ctx.putImageData(img, 0, 0);
       } catch (_) {}
-    })();
+    }
 
     /* ========================================================================
        LIVE WINDOW CANVAS (MOUNTAINS & TREES) + INDOOR FX CANVAS
@@ -1847,9 +2110,10 @@
 
     /**
      * Continuously renders the golden-hour sky, alpine peaks, trees, and indoor FX particles.
+     * Pauses drawing when the outdoor merging view takes over to save mobile battery.
      */
     function drawWindowSkyLoop(now) {
-      if (skyW > 0 && skyH > 0) {
+      if (!mergingActive && skyW > 0 && skyH > 0) {
         const t = now * 0.001;
         const g = skyCtx.createLinearGradient(0, 0, 0, skyH * 0.65);
         g.addColorStop(0, "#314987");
@@ -1954,7 +2218,7 @@
       }
 
       // Indoor FX particles
-      if (fxW > 0 && fxH > 0) {
+      if (!mergingActive && fxW > 0 && fxH > 0) {
         fxCtx.clearRect(0, 0, fxW, fxH);
         for (let i = fxParticles.length - 1; i >= 0; i--) {
           const p = fxParticles[i];
@@ -2200,7 +2464,7 @@
     /**
      * Shared Arrival & Welcome sequence so EVERY guest gets:
      * 1) Door opens showing who arrived + welcome message at the top
-     * 2) Comfortable 2.8-3.5s pause to read the welcome banner
+     * 2) Comfortable 2.9-3.5s pause to read the welcome banner
      * 3) Smooth walk inside the house to their seats/spots
      * 4) Opening dialogue line with reading pause before choices appear
      */
@@ -2669,8 +2933,188 @@
     }
 
     /* ========================================================================
-       BRANCH 3: ARYA (Left sofa Arya, Right sofa Priyanshu)
+       BRANCH 3: ARYA (Left sofa Arya, Right sofa Priyanshu + Custom Song)
        ======================================================================== */
+    function formatAudioTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    /**
+     * Plays Arya's hosted audio clip directly with a clean progress bar (tap to seek)
+     * plus Pause/Play, Replay, and Continue controls. Automatically advances when done.
+     */
+    function playAryaMusicMoment({ bannerText, speaker, dialogueText, tone = "priyanshu", onAfter }) {
+      let finished = false;
+      let fallbackTid = null;
+      let stopPlayback = null;
+      const myRun = runId;
+
+      const finish = () => {
+        if (finished || myRun !== runId) return;
+        finished = true;
+        if (fallbackTid) clearTimeout(fallbackTid);
+        if (stopPlayback) {
+          stopPlayback();
+          stopPlayback = null;
+        } else {
+          Sound.stopAryaSong();
+        }
+        onAfter();
+      };
+
+      const renderPlayerUI = () => {
+        if (finished || myRun !== runId) return;
+        dockEl.classList.remove("hidden");
+        dockEl.innerHTML = `
+          <div class="audio-player-box">
+            <div class="audio-status-row">
+              <div class="eq-bars paused" id="arya-eq"><span></span><span></span><span></span><span></span></div>
+              <span id="arya-status-text">Loading song...</span>
+            </div>
+            <div class="audio-note-small" id="arya-mute-hint" style="display:${Sound.muted ? "block" : "none"}; color:#c9586e;">
+              Sound is muted — tap the speaker icon at the top right!
+            </div>
+            <div class="audio-progress-wrap">
+              <div class="audio-progress-track" id="arya-prog-track" role="slider" aria-label="Song progress">
+                <div class="audio-progress-fill" id="arya-prog-fill"></div>
+              </div>
+              <div class="audio-time-label" id="arya-time-lbl">0:00 / --:--</div>
+            </div>
+            <div class="audio-btn-row">
+              <button type="button" class="audio-mini-btn" id="arya-toggle-btn">⏸ Pause</button>
+              <button type="button" class="audio-mini-btn" id="arya-replay-btn">↺ Replay</button>
+              <button type="button" class="audio-mini-btn" id="pb-skip">Continue →</button>
+            </div>
+          </div>
+        `;
+        const el = document.getElementById("arya-song");
+        const toggleBtn = document.getElementById("arya-toggle-btn");
+        const progTrack = document.getElementById("arya-prog-track");
+
+        if (toggleBtn && el) {
+          toggleBtn.addEventListener("click", () => {
+            Sound.init();
+            if (el.paused) {
+              const p = el.play();
+              if (p && typeof p.catch === "function") p.catch(() => renderErrorUI());
+            } else {
+              el.pause();
+            }
+          });
+        }
+        if (progTrack && el) {
+          progTrack.addEventListener("click", (e) => {
+            if (!Number.isFinite(el.duration) || el.duration <= 0) return;
+            const rect = progTrack.getBoundingClientRect();
+            if (rect.width <= 0) return;
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            try { el.currentTime = ratio * el.duration; } catch (_) {}
+          });
+        }
+        document.getElementById("arya-replay-btn").addEventListener("click", () => {
+          Sound.init();
+          startRealPlayback();
+        });
+        document.getElementById("pb-skip").addEventListener("click", () => {
+          Sound.init();
+          Sound.clack(600);
+          finish();
+        });
+      };
+
+      const renderErrorUI = () => {
+        if (finished || myRun !== runId) return;
+        dockEl.classList.remove("hidden");
+        dockEl.innerHTML = `
+          <div class="audio-player-box">
+            <div class="audio-note-small" style="color:#5b3123; font-weight:700;">
+              Audio file couldn't load yet. On GitHub, upload <strong>song.mp3</strong> (exact lowercase) into the same folder as <strong>index.html</strong>.
+            </div>
+            <div class="audio-btn-row">
+              <button type="button" class="audio-mini-btn accent" id="arya-retry-btn">▶ Try again</button>
+              <button type="button" class="audio-mini-btn" id="arya-synth-btn">Play tune</button>
+              <button type="button" class="audio-mini-btn" id="pb-skip">Continue →</button>
+            </div>
+          </div>
+        `;
+        document.getElementById("arya-retry-btn").addEventListener("click", () => {
+          Sound.init();
+          startRealPlayback();
+        });
+        document.getElementById("arya-synth-btn").addEventListener("click", () => {
+          Sound.init();
+          const dur = Sound.santaSong();
+          dockEl.innerHTML = `
+            <div class="pause-container">
+              <div class="dock-note">Playing built-in tune...</div>
+              <div class="pause-row"><button type="button" class="pause-skip-btn" id="pb-skip">Continue →</button></div>
+            </div>
+          `;
+          document.getElementById("pb-skip").addEventListener("click", () => {
+            Sound.init();
+            Sound.clack(600);
+            finish();
+          });
+          fallbackTid = after(dur, finish);
+        });
+        document.getElementById("pb-skip").addEventListener("click", () => {
+          Sound.init();
+          Sound.clack(600);
+          finish();
+        });
+      };
+
+      const startRealPlayback = () => {
+        if (stopPlayback) {
+          stopPlayback();
+          stopPlayback = null;
+        }
+        renderPlayerUI();
+        stopPlayback = Sound.playAryaSong({
+          onPlaying: (el) => {
+            if (finished || myRun !== runId) return;
+            const eq = document.getElementById("arya-eq");
+            if (eq) eq.classList.remove("paused");
+            const statusEl = document.getElementById("arya-status-text");
+            if (statusEl) statusEl.textContent = "Playing song... 🎶";
+            const toggleBtn = document.getElementById("arya-toggle-btn");
+            if (toggleBtn) toggleBtn.textContent = "⏸ Pause";
+            const timeEl = document.getElementById("arya-time-lbl");
+            if (timeEl) timeEl.textContent = `${formatAudioTime(el.currentTime)} / ${formatAudioTime(el.duration)}`;
+          },
+          onPaused: () => {
+            if (finished || myRun !== runId) return;
+            const eq = document.getElementById("arya-eq");
+            if (eq) eq.classList.add("paused");
+            const statusEl = document.getElementById("arya-status-text");
+            if (statusEl) statusEl.textContent = "Paused";
+            const toggleBtn = document.getElementById("arya-toggle-btn");
+            if (toggleBtn) toggleBtn.textContent = "▶ Play";
+          },
+          onProgress: (cur, dur) => {
+            if (finished || myRun !== runId) return;
+            const fill = document.getElementById("arya-prog-fill");
+            const timeEl = document.getElementById("arya-time-lbl");
+            if (fill && Number.isFinite(dur) && dur > 0) {
+              fill.style.width = `${Math.min(100, (cur / dur) * 100).toFixed(1)}%`;
+            }
+            if (timeEl) {
+              timeEl.textContent = `${formatAudioTime(cur)} / ${formatAudioTime(dur)}`;
+            }
+          },
+          onEnded: finish,
+          onFail: renderErrorUI
+        });
+      };
+
+      showBanner(bannerText);
+      say(speaker, dialogueText, tone);
+      startRealPlayback();
+    }
+
     function runAryaBranch() {
       playGuestArrival({
         guestId: "arya",
@@ -2702,40 +3146,45 @@
                           {
                             label: "santa clause bala song once",
                             onClick: () => {
-                              showBanner("🎶 Santa Song Time! 🎅");
-                              say("Priyanshu", "🎶 Jingle bells, jingle bells, jingle all the way! Ho Ho Ho! 🎅", "priyanshu");
                               spawnFx(0.68, 0.56, 20, ["#ff7c94", "#ffe085", "#8cd9ff"]);
-                              const dur = Sound.santaSong();
-                              showDockPause("Listening to the Santa song... 🎅", Math.min(dur, 6800), () => {
-                                showBanner("heiii, nandini in the house guys..");
-                                sayThenButtons(
-                                  "Priyanshu",
-                                  "sabu barsha kete same jinisa sunibu, chale ei barsha gute badhia plan achi..",
-                                  "priyanshu",
-                                  [{ label: "Go outside! 🎆", cls: "gold", onClick: startMergingScene }],
-                                  { minMs: 4000 }
-                                );
-                              }, true);
+                              playAryaMusicMoment({
+                                bannerText: "🎶 Santa Song Time! 🎅",
+                                speaker: "Priyanshu",
+                                dialogueText: "Sun le bhai — Santa wala song! 🎅🎶",
+                                onAfter: () => {
+                                  showBanner("heiii, nandini in the house guys..");
+                                  sayThenButtons(
+                                    "Priyanshu",
+                                    "sabu barsha kete same jinisa sunibu, chale ei barsha gute badhia plan achi..",
+                                    "priyanshu",
+                                    [{ label: "Go outside! 🎆", cls: "gold", onClick: startMergingScene }],
+                                    { minMs: 4000 }
+                                  );
+                                }
+                              });
                             }
                           },
                           {
                             label: "prepare christmass tree",
                             cls: "sage",
                             onClick: () => {
-                              showBanner("🎄 Decorating Christmas Tree! 🎶");
                               xmasEl.classList.add("show");
                               spawnFx(0.24, 0.55, 28, ["#59b881", "#ffe085", "#ff7c94"]);
-                              say("Narrator", "Both prepare a sparkling Christmas tree while the Santa song plays! 🎶", "system");
-                              const dur = Sound.santaSong();
-                              showDockPause("Decorating the Christmas tree... 🎄", dur, () => {
-                                sayThenButtons(
-                                  "Priyanshu",
-                                  "acha sune gute badhia surprise achi,chale baharaku ",
-                                  "priyanshu",
-                                  [{ label: "Head outside! 🎆", cls: "gold", onClick: startMergingScene }],
-                                  { minMs: 3400 }
-                                );
-                              }, true);
+                              playAryaMusicMoment({
+                                bannerText: "🎄 Decorating Christmas Tree! 🎶",
+                                speaker: "Narrator",
+                                dialogueText: "Decorating the Christmas tree with the song on! 🎄🎶",
+                                tone: "system",
+                                onAfter: () => {
+                                  sayThenButtons(
+                                    "Priyanshu",
+                                    "acha sune gute badhia surprise achi,chale baharaku ",
+                                    "priyanshu",
+                                    [{ label: "Head outside! 🎆", cls: "gold", onClick: startMergingScene }],
+                                    { minMs: 3400 }
+                                  );
+                                }
+                              });
                             }
                           }
                         ],
@@ -3367,7 +3816,10 @@
     }
 
     function drawMergingLoop(nowMs) {
-      if (!mergingActive) return;
+      if (!mergingActive) {
+        mergingRafId = null;
+        return;
+      }
       const t = (nowMs - mStartMs) * 0.001;
       const fwActive = mergingFireworksActive;
 
@@ -3446,7 +3898,7 @@
       }
       mCtx.globalAlpha = 1; mCtx.restore();
 
-      requestAnimationFrame(drawMergingLoop);
+      mergingRafId = requestAnimationFrame(drawMergingLoop);
     }
 
     function startMergingScene() {
@@ -3460,11 +3912,15 @@
       mOrderPill.classList.remove("show");
       mBursts.length = 0;
 
+      if (mergingRafId !== null) {
+        cancelAnimationFrame(mergingRafId);
+        mergingRafId = null;
+      }
       resizeMergingCanvas();
       mergingActive = true;
       mergingFireworksActive = false;
       mStartMs = performance.now();
-      requestAnimationFrame(drawMergingLoop);
+      mergingRafId = requestAnimationFrame(drawMergingLoop);
 
       // Prepare all 8 compass tags and hidden actors at their outer starting points
       const walkEls = [];
@@ -3729,19 +4185,23 @@
 
     /* Save Poster to Phone / Gallery */
     document.getElementById("save-memory-btn").addEventListener("click", () => {
-      Sound.init(); Sound.chime([659, 880]);
-      const dataUrl = document.getElementById("ending-poster-canvas").toDataURL("image/png");
-      const isIOS = /iP(ad|hone|od)/.test(navigator.userAgent);
-      const isInApp = /Instagram|FBAN|FBAV|WhatsApp/i.test(navigator.userAgent);
-      if (isIOS || isInApp) {
-        document.getElementById("save-modal-img").src = dataUrl;
-        document.getElementById("save-modal").classList.add("show");
-        return;
+      try {
+        Sound.init(); Sound.chime([659, 880]);
+        const dataUrl = document.getElementById("ending-poster-canvas").toDataURL("image/png");
+        const isIOS = /iP(ad|hone|od)/.test(navigator.userAgent);
+        const isInApp = /Instagram|FBAN|FBAV|WhatsApp/i.test(navigator.userAgent);
+        if (isIOS || isInApp) {
+          document.getElementById("save-modal-img").src = dataUrl;
+          document.getElementById("save-modal").classList.add("show");
+          return;
+        }
+        const a = document.createElement("a");
+        a.download = "Priyanshu-and-Friends-New-Year-2027.png";
+        a.href = dataUrl;
+        a.click();
+      } catch (err) {
+        console.warn("Could not save poster image:", err);
       }
-      const a = document.createElement("a");
-      a.download = "Priyanshu-and-Friends-New-Year-2027.png";
-      a.href = dataUrl;
-      a.click();
     });
     document.getElementById("close-save-modal").addEventListener("click", () => {
       document.getElementById("save-modal").classList.remove("show");
@@ -3756,13 +4216,22 @@
     });
 
     /* Boot App */
-    resizeRoomCanvases();
-    window.addEventListener("resize", () => {
+    function bootApp() {
+      seedBokeh();
+      drawPaperGrain();
       resizeRoomCanvases();
-      if (mergingActive) resizeMergingCanvas();
-    });
-    requestAnimationFrame(drawWindowSkyLoop);
-    startExperience();
+      window.addEventListener("resize", () => {
+        resizeRoomCanvases();
+        if (mergingActive) resizeMergingCanvas();
+      });
+      requestAnimationFrame(drawWindowSkyLoop);
+      startExperience();
+    }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootApp, { once: true });
+    } else {
+      bootApp();
+    }
   </script>
 </body>
 </html>
